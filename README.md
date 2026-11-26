@@ -34,3 +34,7 @@ The backend loads the bundled ARM64 OpenCV wheel on UNO Q. Host vision tests req
 Bundled MobileNet-SSD model provenance and MIT license are in `SleeveUNOQ/models/LICENSE` and the backend README. The ARM64 OpenCV wheel includes its upstream distribution metadata/licenses. The model remains a source of generic suggestions; personal names come from saved user references.
 
 No runtime databases, private photos, Wi-Fi passwords, signing certificates, provisioning profiles or local caches are included. Existing records remain on the board.
+
+## Return to base
+
+NAVIGATE uses the iPhone GPS and true-north compass while the app is open. Enable precise location, SET BASE with a fresh fix within 15 m reported accuracy, then RETURN TO BASE. Direction and distance appear on phone and Watch; the UNO Q matrix shows eight-way arrows over the existing Bluetooth link. Use TEST ↑ and ROTATE LED to align the vertical matrix mounting with screen-up. Near the base, a ring indicates GPS uncertainty rather than claiming an exact arrival. Stale location/heading or Bluetooth updates clear the arrow. Coordinates remain on the phone. This is a direct bearing, not obstacle routing or an indoor positioning system. See the backend README for protocol, thresholds and validation commands.

@@ -96,6 +96,11 @@ final class SleeveBoard: NSObject, ObservableObject, CBCentralManagerDelegate, C
         }
     }
 
+    @discardableResult func navigation(state: Int, direction: Int, rotation: Int) -> Bool {
+        guard (0...3).contains(state), (0...7).contains(direction), (0...3).contains(rotation) else { return false }
+        return send([7, UInt8(state), UInt8(direction), UInt8(rotation)])
+    }
+
     func beep() { _ = send([1]) }
     @discardableResult func camera() -> Bool { send([3]) }
     @discardableResult func scanObject() -> Bool { send([4]) }
@@ -483,7 +488,7 @@ final class ExpeditionStore: ObservableObject {
 }
 
 private enum ExpeditionMode: String, CaseIterable {
-    case explore = "EXPLORE", scan = "SCAN", logbook = "LOGBOOK", lab = "LAB"
+    case explore = "EXPLORE", scan = "SCAN", logbook = "LOGBOOK", lab = "LAB", navigation = "NAVIGATE"
 }
 
 @main
@@ -491,6 +496,7 @@ struct SleevePhoneApp: App {
     @StateObject private var link = SleeveLink()
     @StateObject private var board = SleeveBoard()
     @StateObject private var expedition = ExpeditionStore()
+    @StateObject private var navigation = BaseNavigation()
     @AppStorage("sleeve.photoHost") private var host = "satsuma.local"
     @AppStorage("sleeve.hudScale") private var hudScale = 1.0
     @AppStorage("sleeve.hudAmber") private var amberHUD = false
@@ -516,6 +522,8 @@ struct SleevePhoneApp: App {
                     header
                     if mode == .logbook {
                         LogbookView(store: expedition, ink: ink)
+                    } else if mode == .navigation {
+                        BaseNavigationView(navigation: navigation, ink: ink)
                     } else if mode == .lab {
                         FieldLabView(store: expedition, live: live, ink: ink)
                     } else {
@@ -553,11 +561,13 @@ struct SleevePhoneApp: App {
             .statusBarHidden()
             .preferredColorScheme(.dark)
             .task { await board.monitor(link: link) }
+            .task { await navigation.monitor(board: board, link: link) }
             .task(id: host) { await expedition.monitor(host: host, link: link, board: board) }
             .onChange(of: expedition.scan?.id) { _, id in
                 if id != nil, live { mode = .explore; showAnalyzedFrame = true; correctingName = false; objectName = ""; objectPage = 0 }
             }
             .onChange(of: scenePhase) { _, phase in
+                navigation.setForeground(phase == .active)
                 UIApplication.shared.isIdleTimerDisabled = phase == .active
             }
             .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
@@ -572,7 +582,7 @@ struct SleevePhoneApp: App {
                 Text(expedition.mission?.name ?? "Expedition 01").font(.system(size: 10, design: .monospaced))
                     .lineLimit(1).frame(maxWidth: 160, alignment: .leading)
             }
-            ForEach([ExpeditionMode.explore, .logbook], id: \.self) { item in
+            ForEach([ExpeditionMode.explore, .navigation, .logbook], id: \.self) { item in
                 Button {
                     link.play(item == .explore ? .explore : item == .scan ? .scanTab : item == .lab ? .researchTab : .logbook)
                     mode = item

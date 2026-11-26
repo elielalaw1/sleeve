@@ -11,6 +11,7 @@ struct SleeveApp: App {
         WindowGroup {
             TimelineView(.periodic(from: .now, by: 1)) { timeline in
                 let fresh = timeline.date.timeIntervalSince(link.receivedAt) < 6
+                let navFresh = fresh && abs(timeline.date.timeIntervalSince1970-link.navigationAt) < 4
                 TabView(selection: $page) {
                     WatchReadout(title: fresh ? title : "LINK PAUSED", text: fresh ? ([link.resultSummary, instruction, link.saveMessage].filter { !$0.isEmpty }.joined(separator: "\n")) : "Open Sleeve on iPhone.")
                         .tag(0)
@@ -39,6 +40,18 @@ struct SleeveApp: App {
                         } else { Text("No active alert").font(.caption) }
                         Text("\(link.discoveryCount) discoveries").font(.caption)
                     }.padding(4).tag(4)
+                    VStack(spacing: 6) {
+                        Text(navFresh ? link.navigationTitle : "NAVIGATION PAUSED")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced)).lineLimit(2)
+                        Image(systemName: navFresh && link.navigationState == 3 ? "arrow.up" : navFresh && link.navigationState == 2 ? "location.circle" : "location.slash")
+                            .font(.system(size: 35, weight: .bold))
+                            .rotationEffect(.degrees(navFresh && link.navigationState == 3 ? link.navigationAngle : 0))
+                        Text(navFresh && link.navigationDistance >= 0 ? String(format: "%.0f m to base", link.navigationDistance) : "Open Sleeve on iPhone")
+                            .font(.system(size: 12, design: .monospaced))
+                        if navFresh && link.navigationAccuracy >= 0 {
+                            Text(String(format: "GPS ±%.0f m", link.navigationAccuracy)).font(.caption2)
+                        }
+                    }.padding(4).tag(5)
                 }
                 .tabViewStyle(.page)
                 .onChange(of: page) { _, selected in
@@ -48,6 +61,12 @@ struct SleeveApp: App {
             }
             .foregroundStyle(SleeveTheme.green)
             .background(SleeveTheme.background.ignoresSafeArea())
+            .onChange(of: link.navigationState) { old, state in
+                if state != old && state >= 2 && abs(Date().timeIntervalSince1970-link.navigationAt) < 4 {
+                    page = 5
+                    WKInterfaceDevice.current().play(state == 2 ? .notification : .click)
+                }
+            }
             .onChange(of: link.fieldEventID) { old, event in
                 guard !event.isEmpty, event != old, Date().timeIntervalSince(link.receivedAt) < 6,
                       abs(Date().timeIntervalSince1970 - link.fieldEventAt) < 10 else { return }

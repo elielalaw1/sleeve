@@ -123,3 +123,26 @@ If location or lighting prevents a reliable match, demonstrate the retry guidanc
 LAB recordings finish automatically after sampling and a steady capture. CANCEL RECORDING on phone or Watch stops an active job and rolls back its database transaction; an aborted job does not replace a site or add a partial reference. A finished recording displays SAVED TO LOGBOOK, emits a confirmation tone and sends phone/Watch haptic feedback. Cancelled/error states explicitly say nothing was saved.
 
 LOGBOOK now has DISCOVERIES and FIELD RECORDINGS. Completed field jobs retain their own image and measured snapshot in chronological history, including older Site A/B recordings after the current comparison slots are replaced. Site recordings made with both slots available include the comparison and both measured snapshots. The list shows the latest 200 field entries; older entries remain in SQLite. GET /field/history returns this history. POST /field/action with action=cancel and the current job id requests cancellation.
+
+## Return-to-base navigation (build 6)
+
+The iPhone's NAVIGATE tab uses Core Location while Sleeve is in the foreground. Tap ENABLE GPS and grant precise When In Use permission; SET BASE requires a fresh fix (at most 10 seconds old) with horizontal accuracy of 15 m or better. The saved coordinate, original accuracy and timestamp remain only in the phone's local preferences. Replacing a base requires confirmation. Navigation is stopped after an app relaunch; the saved base persists.
+
+RETURN TO BASE shows a great-circle bearing relative to the currently oriented phone display, distance and reported GPS accuracy. A directional arrow requires a current fix within 25 m accuracy, true-north heading no older than five seconds with accuracy within 25 degrees, and sufficient separation from the base relative to measurement uncertainty. Inside max(15 m, current accuracy + base accuracy + 5 m), it shows NEAR BASE AREA rather than claiming exact arrival. This is a direct bearing, not obstacle-aware routing. GPS is typically unsuitable for room-scale positioning. Magnetic mounts, electronics and metal can disturb a compass.
+
+BLE command `[7, state, sector, rotation]` sends only a coarse state/direction (never coordinates) through the existing Sleeve service. States: 0 stopped, 1 waiting/uncertain, 2 near base area, 3 directional. Sectors 0...7 run clockwise from screen-up. Rotation 0...3 adds quarter turns to align the actual matrix mounting. The default is 90 degrees for the pictured vertical mounting; TEST ↑ emits a clearly requested five-second calibration arrow. Use ROTATE LED until it physically points toward the top of the phone display. The exact mounting must be verified on the sleeve.
+
+The Python service keeps only the newest navigation packet, discards stale buffered headings, and relays to `sleeve_navigation`. Firmware clears directional guidance after 3.5 seconds without a fresh command, using an hourglass instead. A separate host heartbeat loss ultimately dims the display. Detection/save signals can briefly take priority; long scanning animations yield back to navigation. An uncertainty ring marks the base area. Stopping navigation restores ordinary effects. Watch receives the direction/distance/accuracy and suppresses stale arrows within four seconds. Keep Sleeve open on the iPhone; no background location capability was added.
+
+No route history, breadcrumb recording or map tiles are implemented in this version. The base is a local point with a direct return bearing.
+
+Validation commands (from repository root):
+
+```sh
+xcrun swiftc SleeveApps/SleevePhone/NavigationMath.swift SleeveApps/Tests/NavigationMathChecks.swift -o /tmp/sleeve-nav-math
+/tmp/sleeve-nav-math
+c++ -std=c++11 -Wall -Wextra -Werror SleeveUNOQ/tests/navigation_matrix_checks.cpp -o /tmp/sleeve-nav-matrix
+/tmp/sleeve-nav-matrix
+```
+
+Apple API references: [location authorization](https://developer.apple.com/documentation/corelocation/requesting-authorization-to-use-location-services), [heading and course](https://developer.apple.com/documentation/corelocation/getting-heading-and-course-information).

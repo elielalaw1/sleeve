@@ -27,6 +27,13 @@ final class SleeveLink: NSObject, ObservableObject, WCSessionDelegate {
     @Published private(set) var assistantInstruction = ""
     @Published private(set) var assistantCaution = false
     @Published private(set) var fieldCommandPending = false
+    @Published private(set) var navigationTitle = "Navigation stopped"
+    @Published private(set) var navigationDetail = "Set your base on iPhone."
+    @Published private(set) var navigationAngle: Double = 0
+    @Published private(set) var navigationState = 0
+    @Published private(set) var navigationDistance: Double = -1
+    @Published private(set) var navigationAccuracy: Double = -1
+    @Published private(set) var navigationAt: Double = 0
     private var publishedAt = Date.distantPast
 
     override init() {
@@ -69,6 +76,13 @@ final class SleeveLink: NSObject, ObservableObject, WCSessionDelegate {
     var performFieldAction: (([String: String]) async -> Bool)?
     var playBoardCue: ((Int) -> Void)?
     var acknowledgeBoard: ((String) async -> Bool)?
+
+    func syncNavigation(title: String, detail: String, angle: Double, state: Int, distance: Double?, accuracy: Double?) {
+        navigationTitle = title; navigationDetail = detail; navigationAngle = angle; navigationState = state
+        navigationDistance = distance ?? -1; navigationAccuracy = accuracy ?? -1
+        navigationAt = Date().timeIntervalSince1970
+        publishAlert()
+    }
 
     func syncField(title: String, instruction: String, eventID: String, phase: String, eventAt: Double = 0, canCapture: Bool, assistant: FieldAdaptive?) {
         let changed = title != fieldTitle || instruction != fieldInstruction || eventID != fieldEventID ||
@@ -132,6 +146,9 @@ final class SleeveLink: NSObject, ObservableObject, WCSessionDelegate {
                 "fieldPhase": fieldPhase, "fieldEventAt": fieldEventAt, "fieldCanCapture": fieldCanCapture,
                 "assistantTitle": assistantTitle, "assistantInstruction": assistantInstruction,
                 "assistantCaution": assistantCaution,
+                "navigationTitle": navigationTitle, "navigationDetail": navigationDetail,
+                "navigationAngle": navigationAngle, "navigationState": navigationState,
+                "navigationDistance": navigationDistance, "navigationAccuracy": navigationAccuracy, "navigationAt": navigationAt,
                 "updatedAt": Date().timeIntervalSince1970
             ])
             publishedAt = Date()
@@ -228,6 +245,13 @@ final class SleeveLink: NSObject, ObservableObject, WCSessionDelegate {
             self.assistantTitle = context["assistantTitle"] as? String ?? ""
             self.assistantInstruction = context["assistantInstruction"] as? String ?? ""
             self.assistantCaution = context["assistantCaution"] as? Bool ?? false
+            self.navigationTitle = context["navigationTitle"] as? String ?? "Navigation stopped"
+            self.navigationDetail = context["navigationDetail"] as? String ?? "Open Sleeve on iPhone."
+            self.navigationAngle = context["navigationAngle"] as? Double ?? 0
+            self.navigationState = context["navigationState"] as? Int ?? 0
+            self.navigationDistance = context["navigationDistance"] as? Double ?? -1
+            self.navigationAccuracy = context["navigationAccuracy"] as? Double ?? -1
+            self.navigationAt = context["navigationAt"] as? Double ?? 0
             self.receivedAt = Date(timeIntervalSince1970: context["updatedAt"] as? Double ?? 0)
         }
     }

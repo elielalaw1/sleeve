@@ -1,6 +1,7 @@
 #include <Arduino_Modulino.h>
 #include <Arduino_LED_Matrix.h>
 #include <stdio.h>
+#include "navigation_matrix.h"
 #define UPDATE_THREAD_STACK_SIZE 16384
 #include <Arduino_RouterBridge.h>
 #include <atomic>
@@ -11,6 +12,9 @@ std::atomic<int> pendingVisual{-1};
 std::atomic<unsigned long> hostSeenAt{0};
 std::atomic<unsigned long> matrixReport{0};
 unsigned long matrixFrames = 0;
+std::atomic<int> navigationCommand{0};
+std::atomic<unsigned long> navigationSeenAt{0};
+std::atomic<int> navigationReport{0};
 Arduino_LED_Matrix matrix;
 static uint8_t matrixPixels[104];
 int visualMode = 0;
@@ -48,6 +52,15 @@ void drawFeedback(unsigned long now) {
     if (hostSeenAt.load() && now-hostSeenAt.load() > 8000) brightness = (x == 6 && y == 3) ? 1 : 0;
     matrixPixels[y*13+x] = brightness;
   }
+  const int nav = navigationCommand.load();
+  int navState = navigationState(nav, now, navigationSeenAt.load());
+  // Short detection/save signals take priority, then arrows resume.
+  if(navState && (visualMode==0 || (visualMode==1 && age>1800))) drawNavigation(matrixPixels,navState,nav%8,now);
+  if(hostSeenAt.load() && now-hostSeenAt.load()>8000) {
+    memset(matrixPixels,0,sizeof(matrixPixels)); matrixPixels[3*13+6]=1;
+    if(navState) navState=1;
+  }
+  navigationReport.store(navState*8+nav%8);
   uint8_t peak = 0;
   for (uint8_t pixel : matrixPixels) if (pixel > peak) peak = pixel;
   matrix.draw(matrixPixels);
@@ -144,6 +157,13 @@ void setup() {
     hostSeenAt.store(millis());
     return matrixReport.load();
   });
+  Bridge.provide("sleeve_navigation", [](int command) {
+    if(command<0 || command>31) return false;
+    navigationSeenAt.store(millis());
+    navigationCommand.store(command);
+    return true;
+  });
+  Bridge.provide("sleeve_nav_status", []() { return navigationReport.load(); });
   Bridge.provide("sleeve_visual", [](int mode) {
     if (mode < 0 || mode > 4) return false;
     hostSeenAt.store(millis());

@@ -28,6 +28,23 @@ board_rpc_lock = Lock()
 field_lock = Lock()
 field = None
 pending_visual = (None, 0)
+navigation_status = {"state": 0, "direction": 0, "updatedAt": 0}
+pending_navigation = (0, None)
+
+
+def navigation_command(value):
+    if len(value) != 4 or value[0] != 7 or value[1] > 3 or value[2] >= 8 or value[3] >= 4:
+        return None
+    return value[1]*8 + (value[2]+2*value[3])%8
+
+
+def navigation_health():
+    result = dict(navigation_status)
+    age = time.time()-result['updatedAt'] if result['updatedAt'] else None
+    result['age'] = age
+    if result['state'] and (age is None or age > 3.5):
+        result['state'] = 1
+    return result
 
 
 def queue_visual(mode):
@@ -549,7 +566,7 @@ class PhotoHandler(BaseHTTPRequestHandler):
             content_type = "application/json"
             image = json.dumps({"mcuAge": time.monotonic() - status_updated if status_updated else None,
                                 "bleReads": ble_reads, "bleWrites": ble_writes, "bleOnline": ble_online,
-                                "version": "fieldlab-v5", "matrix": matrix_info}).encode()
+                                "version": "navigation-v6", "matrix": matrix_info, "navigation": navigation_health()}).encode()
         elif self.path == "/status":
             content_type = "application/json"
             try:
@@ -632,6 +649,7 @@ async def run():
     save_task = None
     scan_task = None
     status = {}
+    last_navigation_at = 0
     last_photo_request = None
     photo_task = None
 
@@ -646,6 +664,11 @@ async def run():
             logging.warning("Could not set the connection LED: %s", error)
 
     def enqueue(value):
+        global pending_navigation
+        if len(value) == 4 and value[0] == 7:
+            if navigation_command(value) is not None:
+                pending_navigation = (time.monotonic(), value)
+            return
         if not commands.full():
             commands.put_nowait(value)
 
@@ -745,6 +768,17 @@ async def run():
                     scan_task.cancel()
                 scan_state = ({"phase": "SENSOR LINK LOST", "objects": []}, None)
 
+            # Navigation is latest-only; stale queued headings must never replay.
+            nav_at, nav_value = pending_navigation
+            if nav_value is not None and nav_at != last_navigation_at and time.monotonic()-nav_at < 2 and sensor_online():
+                try:
+                    command = navigation_command(nav_value)
+                    direction = command%8
+                    if await asyncio.to_thread(board_call, "sleeve_navigation", command, timeout=2):
+                        navigation_status.update(state=nav_value[1], direction=direction, updatedAt=time.time())
+                        last_navigation_at = nav_at
+                except Exception as error:
+                    logging.warning("Navigation feedback unavailable: %s", error)
             # A single serialized RPC path serves worker jobs and UI feedback.
             visual_id, visual_mode = pending_visual
             try:

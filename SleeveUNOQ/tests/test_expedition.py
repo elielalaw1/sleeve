@@ -97,6 +97,20 @@ class ExpeditionTests(unittest.TestCase):
             self.assertEqual(len(engine.summary()['specimens']), 1)
         engine.worker.shutdown()
 
+    def test_navigation_packets_rotation_validation_and_staleness(self):
+        from unittest.mock import patch
+        for direction in range(8):
+            for rotation in range(4):
+                self.assertEqual(service.navigation_command(bytes([7,3,direction,rotation])), 24+(direction+2*rotation)%8)
+        for bad in [b'', bytes([7,3,0]), bytes([7,4,0,0]), bytes([7,3,8,0]), bytes([7,3,0,4]), bytes([6,3,0,0])]:
+            self.assertIsNone(service.navigation_command(bad))
+        before = dict(service.navigation_status)
+        try:
+            service.navigation_status.update(state=3,direction=2,updatedAt=100)
+            with patch.object(service.time, 'time', return_value=102):self.assertEqual(service.navigation_health()['state'],3)
+            with patch.object(service.time, 'time', return_value=104):self.assertEqual(service.navigation_health()['state'],1)
+        finally:service.navigation_status.update(before)
+
     def test_complete_discovery_loop_and_idempotence(self):
         self.assertEqual(self.request('/scan/save/' + self.id, {})[0], 204)
         self.assertEqual(self.request('/scan/save/' + self.id, {})[0], 204)

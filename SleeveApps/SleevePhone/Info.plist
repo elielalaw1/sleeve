@@ -16,5 +16,7 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Sleeve uses your precise location and compass to save your base and show return directions on the phone, Watch and UNO Q LED matrix.</string>
 </dict>
 </plist>
