@@ -1,0 +1,17 @@
+services:
+  main:
+    restart: unless-stopped
+    ports:
+      - "7000:7000"
+    volumes:
+      - type: bind
+        source: /run/dbus/system_bus_socket
+        target: /run/dbus/system_bus_socket
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/run/arduino-router.sock
+        target: /var/run/arduino-router.sock
+        bind:
+          create_host_path: false

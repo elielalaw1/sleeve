@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Sleeve MCU stream and recover a persistent failure
+After=docker.service arduino-app-cli.service
+ConditionPathExists=/home/arduino/ArduinoApps/app_import_1069596344/app.yaml
+
+[Service]
+Type=oneshot
+User=arduino
+Group=arduino
+ExecStart=/usr/bin/python3 /home/arduino/ArduinoApps/app_import_1069596344/startup/check-runtime.py
+TimeoutStartSec=0

@@ -1,0 +1,2 @@
+bless>=0.2.6,<0.4
+# OpenCV is loaded from the bundled aarch64 wheel in models/.

@@ -1,0 +1,63 @@
+SLEEVE V4 — ALLT I EN ENDA UTSKRIFT
+
+Anvand endast V4-filen ALLT-EN-UTSKRIFT.gcode for denna version.
+Alla 12 delar ligger pa samma MK4S-badd. En start, sedan hamtas allt nar det ar klart.
+MK4S, 0.6 mm munstycke, PLA, 0.32 STRUCTURAL, 3 vaggar, 15% gyroid.
+Inga supports. Ingen skirt eftersom plattan ar tatt packad.
+
+SKILLNAD MOT V3
+Huvudstommen ar nu skruvbar: 2 langskenor, 4 fullbreda tvarstycken och
+2 korta handledsvingar. Dessutom Modulino-panel, UNO Q-faste, hubbhallare
+samt kamerafaste. Telefonen sitter fortfarande med langsidan TVARS armen.
+Modulinos sitter 3+2 med komponenterna uppat. UNO Q har fyra mattriktiga
+monteringshal. Klockan sitter i oppningen vid handleden pa sitt eget band.
+Oppningen mellan handledsvingarna ar 44 mm bred.
+
+DU BEHOVER EXTRA FOR STOMMEN
+20 st M3-skruvar + muttrar, garna brickor, for stommens tio skruvforband
+(tva skruvar i varje korsning). Detta ar UTOVER skruvarna for elektronik,
+panel och kamera. Ramforbandets plaststack ar 8 mm; M3x12 ar en utgangspunkt
+med mutter och bricka. Kontrollera att langden passar dina muttrar/brickor.
+Tack muttrar och utskjutande skruvandar mot armen med minst ca 5 mm padding.
+
+MONTERING — ALLA MATT I MM
+1. Behall ordningen vid avtagning: VANSTERSKENAN ligger staende langst till
+   vanster pa printplattan. HOGERSKENAN ar den langa liggande skenan direkt
+   ovanfor hubbhallaren pa layoutbilden. Markera L och R med penna fore avtagning.
+2. De tva skenorna monteras langs armen med ytterkanterna vid X=12..26 och
+   X=152..166. De ar 188 mm langa och 14 mm breda.
+3. Tvarstycken med ett litet centrumhal (utan avlanga mobilskalsspar) sitter
+   vid Y=2 och Y=70.72, ovanpa skenorna. Tvarstycken med spar for mobilskalet
+   sitter vid Y=88 och Y=158. Varje tvarstycke har tva diagonala skruvhal per skena.
+4. De tva korta handledsvingarna sitter vid Y=174. Vanster vinge sitter vid X=0,
+   hoger vinge vid X=109. Mellan dem ar det 44 mm fritt for klockan. Vanster
+   vinge ar den med de tva EXTRA kamerahalen. Varje vinge skruvas i sin skena.
+5. Modulino-panelens placering ar X=13.5, Y=6. Dess fyra panelhal matchar de
+   tva centrumhalen i modul-tvarstyckena och tva upphojda hal i langskenorna.
+   Panelens underkant sitter 8 mm ovanfor skenornas botten. Valj separata
+   muttrar och skruvlangder for den faktiska stacken; mittfastena genom skenan
+   kraver langre skruvar an fastena genom de tunna tvarstyckena.
+6. Fastsatt det GAMLA mobilskalet mekaniskt i de fyra sparren i telefonens
+   tvarstycken. Lim kan komplettera. Ta ur telefonen fore borrning i skalet.
+7. Kamerafastet skruvas i vanster handledsvinge med 30 mm halavstand. Kamerans
+   befintliga clip griper om bladet. Lagg till en sakerhetsbuntband och kabelavlastning.
+8. UNO Q skruvas pa sina fyra distanser. Halmatt enligt Arduinos UNO Q-ritning:
+   (13.97,2.54), (15.24,50.80), (66.04,7.62), (66.04,35.56), fran PCB nedre
+   vanstra horn sett fran komponentsidan, USB-C till vanster. Anvand isolerande
+   brickor och kontrollera att skruvskallarna inte tar i headers/komponenter.
+9. UNO Q och hubben sitter pa armens sidor, fastade i kardborrebanden med
+   buntband genom sina oglor. Hubben behover ocksa tva egna hallband runt kroppen.
+10. Lagg padding mellan ram och arm. Tva 25 mm kardborreband gar genom
+    langskenornas avlanga remhal. Lat kablarna synas men avlasta kontakterna.
+
+PASSFORM
+Mobilskal 160 x 82 mm ar ett uppskattat matt. Qwiic-mellanrum 6 mm och
+radavstand 12 mm ar konstruktionstillagg, inte ett fysiskt verifierat kabelprov.
+Provlagg delarna innan du spanner at. Alla fem Modulinos har samma 32 x 16 mm
+halmonster pa 41 x 25.36 mm PCB. Fysisk passform och komfort ar inte provade.
+Powerbank antas ligga i fickan; inget powerbankfaste ingar.
+
+SCAD
+En komplett fil: Sleeve-V4-EN-UTSKRIFT.scad.
+part="print" visar den ENDA printplattan. part="assembly" visar monteringen.
+Transparanta block i assembly ar elektronik/arm och skrivs INTE ut.

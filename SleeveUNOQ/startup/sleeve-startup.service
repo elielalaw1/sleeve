@@ -1,0 +1,20 @@
+[Unit]
+Description=Finish Sleeve startup with MCU and Bluetooth checks
+Wants=network-online.target docker.service arduino-router.service arduino-app-cli.service bluetooth.service
+After=network-online.target docker.service arduino-router.service arduino-app-cli.service bluetooth.service
+ConditionPathExists=/home/arduino/ArduinoApps/app_import_1069596344/app.yaml
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+User=arduino
+Group=arduino
+WorkingDirectory=/home/arduino/ArduinoApps/app_import_1069596344
+ExecStart=/usr/bin/python3 /home/arduino/ArduinoApps/app_import_1069596344/startup/ensure-sleeve.py
+TimeoutStartSec=0
+Restart=on-failure
+RestartSec=8
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

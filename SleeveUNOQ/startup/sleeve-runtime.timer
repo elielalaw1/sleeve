@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodically check the Sleeve sensor stream
+
+[Timer]
+OnBootSec=90
+OnUnitInactiveSec=10
+Unit=sleeve-runtime.service
+
+[Install]
+WantedBy=timers.target
