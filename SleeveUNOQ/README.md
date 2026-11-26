@@ -146,3 +146,15 @@ c++ -std=c++11 -Wall -Wextra -Werror SleeveUNOQ/tests/navigation_matrix_checks.c
 ```
 
 Apple API references: [location authorization](https://developer.apple.com/documentation/corelocation/requesting-authorization-to-use-location-services), [heading and course](https://developer.apple.com/documentation/corelocation/getting-heading-and-course-information).
+
+## Indoor camera navigation (build 7)
+
+NAVIGATE now offers explicit **INDOOR · PHONE CAMERA** and **OUTDOOR · GPS** modes. Indoor is the default for the room demo. It uses an ARKit world-tracking session on the iPhone's own rear camera, with gravity alignment and visual-inertial pose tracking. It does not lower GPS accuracy thresholds or simulate movement. The USB camera remains independent.
+
+Tap START CAMERA, grant camera access, and move slowly over a well-lit textured surface until tracking is ready. SET BASE records the current horizontal session position. RETURN TO BASE calculates distance and direction from that position; inside approximately 0.65 m it shows the near-base symbol. Beyond that, normal tracking with a fresh pose (under one second old) and a useful horizontal projection of screen-up produces a direction arrow. Hold the phone roughly flat with its rear camera uncovered. Measurements are approximate and can drift; no centimetre accuracy is asserted.
+
+The frame pose is transformed using the actual screen orientation before projecting screen-up onto the ground plane. Matrix rotation calibration still applies. Camera images and the indoor map are not saved or uploaded. Indoor session positions are not GPS coordinates and are not persisted. Camera interruption, leaving the app, resetting tracking, a large pose discontinuity or stopping the camera invalidates the indoor base. Set it again after tracking resumes. Temporary insufficient features/excessive motion suppress arrows. The Watch labels camera navigation separately from GPS.
+
+For the bench demo, Sleeve may remain powered by the Mac while the phone moves a few metres within Bluetooth range. The matrix receives the same phone-relative arrow as the phone screen; it does not independently measure the stationary board's position or orientation. For wearable use, mount phone and matrix together and align them.
+
+Implementation reference: [Apple: Managing Session Life Cycle and Tracking Quality](https://developer.apple.com/documentation/arkit/managing-session-life-cycle-and-tracking-quality).

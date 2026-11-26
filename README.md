@@ -38,3 +38,7 @@ No runtime databases, private photos, Wi-Fi passwords, signing certificates, pro
 ## Return to base
 
 NAVIGATE uses the iPhone GPS and true-north compass while the app is open. Enable precise location, SET BASE with a fresh fix within 15 m reported accuracy, then RETURN TO BASE. Direction and distance appear on phone and Watch; the UNO Q matrix shows eight-way arrows over the existing Bluetooth link. Use TEST ↑ and ROTATE LED to align the vertical matrix mounting with screen-up. Near the base, a ring indicates GPS uncertainty rather than claiming an exact arrival. Stale location/heading or Bluetooth updates clear the arrow. Coordinates remain on the phone. This is a direct bearing, not obstacle routing or an indoor positioning system. See the backend README for protocol, thresholds and validation commands.
+
+### Indoor demo
+
+Choose INDOOR · PHONE CAMERA in NAVIGATE, start camera tracking, mark the session base, then return to it using the estimated visual-inertial distance and direction. The ARKit camera session detects room-scale movement independently of GPS. Keep the rear camera uncovered, point at a lit textured floor/desk and keep Sleeve open. Lost/interrupted/reset tracking invalidates the session base. A near-base circle covers approximately 0.65 m. The same arrows drive the UNO Q matrix and the Watch labels this as camera tracking. This is real camera/motion estimation, not a fake GPS demo or a stored map.

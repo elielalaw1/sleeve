@@ -46,9 +46,11 @@ struct SleeveApp: App {
                         Image(systemName: navFresh && link.navigationState == 3 ? "arrow.up" : navFresh && link.navigationState == 2 ? "location.circle" : "location.slash")
                             .font(.system(size: 35, weight: .bold))
                             .rotationEffect(.degrees(navFresh && link.navigationState == 3 ? link.navigationAngle : 0))
-                        Text(navFresh && link.navigationDistance >= 0 ? String(format: "%.0f m to base", link.navigationDistance) : "Open Sleeve on iPhone")
+                        Text(navFresh && link.navigationDistance >= 0 ? String(format: link.navigationMethod == "CAMERA" ? "≈ %.1f m to base" : "%.0f m to base", link.navigationDistance) : "Open Sleeve on iPhone")
                             .font(.system(size: 12, design: .monospaced))
-                        if navFresh && link.navigationAccuracy >= 0 {
+                        if navFresh && link.navigationMethod == "CAMERA" {
+                            Text("Indoor · phone-relative").font(.caption2)
+                        } else if navFresh && link.navigationAccuracy >= 0 {
                             Text(String(format: "GPS ±%.0f m", link.navigationAccuracy)).font(.caption2)
                         }
                     }.padding(4).tag(5)

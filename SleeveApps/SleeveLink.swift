@@ -27,6 +27,7 @@ final class SleeveLink: NSObject, ObservableObject, WCSessionDelegate {
     @Published private(set) var assistantInstruction = ""
     @Published private(set) var assistantCaution = false
     @Published private(set) var fieldCommandPending = false
+    @Published private(set) var navigationMethod = "GPS"
     @Published private(set) var navigationTitle = "Navigation stopped"
     @Published private(set) var navigationDetail = "Set your base on iPhone."
     @Published private(set) var navigationAngle: Double = 0
@@ -77,7 +78,8 @@ final class SleeveLink: NSObject, ObservableObject, WCSessionDelegate {
     var playBoardCue: ((Int) -> Void)?
     var acknowledgeBoard: ((String) async -> Bool)?
 
-    func syncNavigation(title: String, detail: String, angle: Double, state: Int, distance: Double?, accuracy: Double?) {
+    func syncNavigation(title: String, detail: String, angle: Double, state: Int, distance: Double?, accuracy: Double?, method: String = "GPS") {
+        navigationMethod = method
         navigationTitle = title; navigationDetail = detail; navigationAngle = angle; navigationState = state
         navigationDistance = distance ?? -1; navigationAccuracy = accuracy ?? -1
         navigationAt = Date().timeIntervalSince1970
@@ -146,7 +148,7 @@ final class SleeveLink: NSObject, ObservableObject, WCSessionDelegate {
                 "fieldPhase": fieldPhase, "fieldEventAt": fieldEventAt, "fieldCanCapture": fieldCanCapture,
                 "assistantTitle": assistantTitle, "assistantInstruction": assistantInstruction,
                 "assistantCaution": assistantCaution,
-                "navigationTitle": navigationTitle, "navigationDetail": navigationDetail,
+                "navigationMethod": navigationMethod, "navigationTitle": navigationTitle, "navigationDetail": navigationDetail,
                 "navigationAngle": navigationAngle, "navigationState": navigationState,
                 "navigationDistance": navigationDistance, "navigationAccuracy": navigationAccuracy, "navigationAt": navigationAt,
                 "updatedAt": Date().timeIntervalSince1970
@@ -245,6 +247,7 @@ final class SleeveLink: NSObject, ObservableObject, WCSessionDelegate {
             self.assistantTitle = context["assistantTitle"] as? String ?? ""
             self.assistantInstruction = context["assistantInstruction"] as? String ?? ""
             self.assistantCaution = context["assistantCaution"] as? Bool ?? false
+            self.navigationMethod = context["navigationMethod"] as? String ?? "GPS"
             self.navigationTitle = context["navigationTitle"] as? String ?? "Navigation stopped"
             self.navigationDetail = context["navigationDetail"] as? String ?? "Open Sleeve on iPhone."
             self.navigationAngle = context["navigationAngle"] as? Double ?? 0

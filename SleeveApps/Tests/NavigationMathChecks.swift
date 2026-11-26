@@ -30,6 +30,16 @@ import Foundation
         precondition(state(heading:Double.nan)==1)
         precondition(state(Double.nan)==1)
         precondition(state(45,accuracy:20,baseAccuracy:10)==1) // Too close for a dependable bearing.
+        let ahead = NavigationMath.indoor(dx:0,dz:-2,forwardX:0,forwardZ:-1,tracking:true,age:0.1)
+        precondition(ahead.state==3); close(ahead.angle,0); close(ahead.distance!,2)
+        close(NavigationMath.indoor(dx:2,dz:0,forwardX:0,forwardZ:-1,tracking:true,age:0.1).angle,90)
+        close(NavigationMath.indoor(dx:-2,dz:0,forwardX:0,forwardZ:-1,tracking:true,age:0.1).angle,-90)
+        precondition(NavigationMath.indoor(dx:0.3,dz:0.2,forwardX:0,forwardZ:-1,tracking:true,age:0.1).state==2)
+        precondition(NavigationMath.indoor(dx:0,dz:-2,forwardX:0,forwardZ:0.1,tracking:true,age:0.1).state==1)
+        precondition(NavigationMath.indoor(dx:0,dz:-2,forwardX:0,forwardZ:-1,tracking:false,age:0.1).state==1)
+        precondition(NavigationMath.indoor(dx:0,dz:-2,forwardX:0,forwardZ:-1,tracking:true,age:2).state==1)
+        precondition(NavigationMath.indoor(dx:Double.nan,dz:-2,forwardX:0,forwardZ:-1,tracking:true,age:0.1).state==1)
+        print("PASS indoor metre-scale distance, left/right/forward, near base, stale tracking, phone tilt and invalid pose checks")
         print("PASS navigation bearings, sectors, uncertainty, stale GPS/heading and dateline checks")
     }
 }
