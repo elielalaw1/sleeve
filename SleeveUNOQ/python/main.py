@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Event, Lock, Thread, Timer
 
 from arduino.app_utils import Bridge
+import rescue
 from research import FieldResearch, decode
 from usb_navigation import USBNavigation
 from bless import BlessServer, GATTAttributePermissions, GATTCharacteristicProperties
@@ -25,6 +26,7 @@ SERVICE = "e78cbc00-c911-4d6c-828d-b22aeec3e701"
 STATUS = "e78cbc01-c911-4d6c-828d-b22aeec3e701"
 COMMAND = "e78cbc02-c911-4d6c-828d-b22aeec3e701"
 UNAVAILABLE = 32767
+beacon = rescue.Beacon()
 board_rpc_lock = Lock()
 field_lock = Lock()
 field = None
@@ -475,6 +477,10 @@ class PhotoHandler(BaseHTTPRequestHandler):
         global scan_state
         path = urlsplit(self.path).path
         try:
+            if path == "/rescue":
+                beacon.update(self.json_body())
+                self.send_json(beacon.status())
+                return
             if path == "/navigation/action":
                 body = self.json_body()
                 try:
@@ -568,6 +574,9 @@ class PhotoHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         content_type = "image/jpeg"
+        if self.path == "/rescue":
+            self.send_json(beacon.status())
+            return
         if self.path == "/navigation":
             self.send_json(get_usb_navigation().summary())
             return
@@ -673,9 +682,9 @@ async def save_photo(status):
 
 async def run():
     global scan_state, ble_online, matrix_info
-    Bridge.provide("sleeve_push_status", push_status)
+    session = beacon.status()["session"]
     loop = asyncio.get_running_loop()
-    server = BlessServer(name="Sleeve UNO Q", loop=loop)
+    server = BlessServer(name="Sleeve SOS" if session else "Sleeve UNO Q", loop=loop)
     commands = asyncio.Queue(maxsize=32)
     packet = pack_status({})
     led_on = None
@@ -715,12 +724,17 @@ async def run():
             commands.put_nowait(value)
 
     def receive(_characteristic, value, **_kwargs):
+        if session:
+            beacon.acknowledge(session, bytes(value))
+            return
         global ble_writes, last_ble_contact
         ble_writes += 1
         last_ble_contact = time.monotonic()
         loop.call_soon_threadsafe(enqueue, bytes(value))
 
     def read_packet(_characteristic, **_kwargs):
+        if session:
+            return bytearray(beacon.packet(session))
         global ble_reads, last_ble_contact
         ble_reads += 1
         last_ble_contact = time.monotonic()
@@ -728,16 +742,18 @@ async def run():
 
     server.read_request_func = read_packet
     server.write_request_func = receive
-    await server.add_new_service(SERVICE)
+    service = rescue.SERVICE if session else SERVICE
+    await server.add_new_service(service)
     await server.add_new_characteristic(
-        SERVICE, STATUS, GATTCharacteristicProperties.read, bytearray(packet),
+        service, rescue.MESSAGE if session else STATUS, GATTCharacteristicProperties.read, bytearray(beacon.packet(session) if session else packet),
         GATTAttributePermissions.readable,
     )
     await server.add_new_characteristic(
-        SERVICE, COMMAND, GATTCharacteristicProperties.write, None,
+        service, rescue.RECEIPT if session else COMMAND, GATTCharacteristicProperties.write, None,
         GATTAttributePermissions.writeable,
     )
     await server.start()
+    beacon.radio(session, True)
     ble_online = True
     print("Sleeve UNO Q is advertising over Bluetooth", flush=True)
     bluez = server.bus.get_proxy_object("org.bluez", "/", await server.bus.introspect("org.bluez", "/"))
@@ -745,7 +761,7 @@ async def run():
     set_connection_led(False)
     bluetooth_failures = 0
     try:
-        while True:
+        while beacon.status()["session"] == session:
             try:
                 objects = await devices.call_get_managed_objects()
                 bluetooth_failures = 0
@@ -832,6 +848,8 @@ async def run():
                         if visual_mode in (0, 2, 3):
                             await asyncio.to_thread(board_call, "sleeve_scan_feedback", 1 if visual_mode == 0 else 2, timeout=2)
                 if sensor_online() and loop.time() - last_heartbeat >= 2:
+                    if session:
+                        await asyncio.to_thread(board_call, "sleeve_rescue", int(bool(session)) + int(bool(session) and beacon.status()["sound"]), timeout=2)
                     report = await asyncio.to_thread(board_call, "sleeve_heartbeat_v2", time.monotonic()-last_ble_contact<5, timeout=2)
                     if isinstance(report, int) and report >> 24 == 0x5A:
                         matrix_info = {"frames": (report >> 8) & 0xffff, "mode": (report >> 4) & 15, "peak": report & 15}
@@ -856,6 +874,12 @@ async def run():
                 except Exception as error:
                     logging.warning("Buzzer command failed: %s", error)
     finally:
+        beacon.radio(session, False)
+        if session:
+            try:
+                await asyncio.to_thread(board_call, "sleeve_rescue", 0, timeout=2)
+            except Exception as error:
+                logging.warning("Rescue feedback unavailable: %s", error)
         ble_online = False
         camera_enabled.clear()
         set_connection_led(False)
@@ -863,6 +887,7 @@ async def run():
 
 
 if __name__ == "__main__":
+    Bridge.provide("sleeve_push_status", push_status)
     with ThreadingHTTPServer(("0.0.0.0", 7000), PhotoHandler) as photos:
         Thread(target=photos.serve_forever, daemon=True).start()
         try:

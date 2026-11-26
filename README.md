@@ -44,3 +44,11 @@ Set the approximate camera-to-reference-scene distance under SCALE / ALIGN LED (
 ## Powerbank operation
 
 The configured board starts Sleeve headlessly, reconnects to its saved Wi-Fi, and advertises Bluetooth. Keep hub/camera connected and replace the computer's power with suitable USB-C powerbank power. If using the hub's power input, use its PD port. Phone and board use the same saved local Wi-Fi for live video and results. The full matrix lights at maximum brightness in connected idle; navigation/effects take priority. Startup configuration has been checked; the actual powerbank cold-start test must be confirmed physically.
+
+## Rescue Beacon
+
+On the iPhone, tap **Rescue Beacon** in the bottom bar. Enter a short distress message, optionally enable the locator buzzer, and tap **Start broadcasting SOS**. The phone controls the board over its configured local network. After activation the UNO Q can continue transmitting if the phone leaves range. The LED matrix flashes SOS. Rescue mode temporarily switches the board’s Bluetooth service from ordinary Sleeve telemetry to a dedicated rescue service so the demo receiver can connect. Stop the beacon from the phone to restore normal Bluetooth operations. Restarting the board or its backend clears the beacon.
+
+On a Bluetooth-equipped laptop, install Bleak in a virtual environment and run `python3 rescue_receiver.py`. Grant Bluetooth access when prompted. The receiver can start before or after activation and needs no shared Wi-Fi. It reads the distress message and writes a receipt for that specific session. The phone reports pickup and the connected Watch gives a success haptic when it receives the update. A receipt confirms local radio pickup only. This classroom protocol is unencrypted and unauthenticated; keep the message fictional.
+
+To exercise the whole flow, install the updated board backend and sketch and rebuild both companion apps. Start with the receiver stopped, verify Broadcasting on the phone, run the receiver, check the printed message and pickup on the Watch, then stop and restart the beacon to obtain a fresh session.

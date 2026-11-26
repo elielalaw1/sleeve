@@ -14,6 +14,15 @@ std::atomic<bool> phoneConnected{false};
 std::atomic<unsigned long> connectionStartedAt{0};
 std::atomic<int> matrixLitPixels{0};
 std::atomic<unsigned long> matrixReport{0};
+std::atomic<int> rescueMode{0};
+std::atomic<unsigned long> rescueUpdated{0};
+
+bool rescuePulse(unsigned long now) {
+  // SOS: three short, three long, three short, followed by a seven-unit gap.
+  const char pattern[] = "1010100011101110111000101010000000";
+  return pattern[(now / 200) % (sizeof(pattern)-1)] == '1';
+}
+
 unsigned long matrixFrames = 0;
 std::atomic<int> navigationCommand{0};
 std::atomic<unsigned long> navigationSeenAt{0};
@@ -64,6 +73,9 @@ void drawFeedback(unsigned long now) {
   if(hostSeenAt.load() && now-hostSeenAt.load()>8000) {
     memset(matrixPixels,0,sizeof(matrixPixels)); matrixPixels[3*13+6]=1;
     if(navState) navState=1;
+  }
+  if (rescueMode.load() && now - rescueUpdated.load() < 7000) {
+    memset(matrixPixels, rescuePulse(now) ? 5 : 0, sizeof(matrixPixels));
   }
   navigationReport.store(navState*8+nav%8);
   uint8_t peak = 0;
@@ -171,6 +183,12 @@ void setup() {
     hostSeenAt.store(now);
     return matrixReport.load();
   });
+  Bridge.provide("sleeve_rescue", [](int mode) {
+    if (mode < 0 || mode > 2) return false;
+    rescueUpdated.store(millis());
+    rescueMode.store(mode);
+    return true;
+  });
   Bridge.provide("sleeve_matrix_lit", []() { return matrixLitPixels.load(); });
   Bridge.provide("sleeve_navigation", [](int command) {
     if(command<0 || command>31) return false;
@@ -208,6 +226,11 @@ void setup() {
 }
 
 void loop() {
+  static bool previousPulse = false;
+  const auto rescueNow = millis();
+  const bool pulse = rescueMode.load() == 2 && rescueNow-rescueUpdated.load() < 7000 && rescuePulse(rescueNow);
+  if (pulse && !previousPulse && buzzerReady && !activeAlert) buzzer.tone(1000, 140);
+  previousPulse = pulse;
   // Retry modules that were absent or still booting during setup.
   static unsigned long lastModuleRetry;
   if (millis() - lastModuleRetry >= 2000) {

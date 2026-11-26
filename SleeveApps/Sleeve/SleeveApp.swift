@@ -5,6 +5,7 @@ import WatchKit
 struct SleeveApp: App {
     @StateObject private var link = SleeveLink()
     @State private var page = 0
+    @AppStorage("sleeve.lastRescueReceipt") private var lastReceipt = ""
     @State private var site = "A"
 
     var body: some Scene {
@@ -52,6 +53,10 @@ struct SleeveApp: App {
                             Text("USB camera-relative").font(.caption2)
                         }
                     }.padding(4).tag(5)
+                    WatchReadout(title: "Rescue Beacon", text: !fresh || link.rescuePhase == "offline" ? "Check iPhone connection" :
+                        link.rescuePhase == "received" ? "Picked up by rescue receiver" :
+                        link.rescuePhase == "broadcasting" ? "Broadcasting SOS" :
+                        link.rescuePhase == "starting" ? "Starting beacon…" : "Beacon off").tag(6)
                 }
                 .tabViewStyle(.page)
                 .onChange(of: page) { _, selected in
@@ -61,6 +66,13 @@ struct SleeveApp: App {
             }
             .foregroundStyle(SleeveTheme.green)
             .background(SleeveTheme.background.ignoresSafeArea())
+            .onChange(of: link.rescuePhase) { _, state in
+                if state == "received", !link.rescueSession.isEmpty, lastReceipt != link.rescueSession {
+                    lastReceipt = link.rescueSession
+                    page = 6
+                    WKInterfaceDevice.current().play(.success)
+                } else if state == "broadcasting" { page = 6 }
+            }
             .onChange(of: link.navigationState) { old, state in
                 if state != old && state >= 2 && abs(Date().timeIntervalSince1970-link.navigationAt) < 4 {
                     page = 5

@@ -33,6 +33,8 @@ final class SleeveLink: NSObject, ObservableObject, WCSessionDelegate {
     @Published private(set) var navigationState = 0
     @Published private(set) var navigationDistance: Double = -1
     @Published private(set) var navigationAt: Double = 0
+    @Published private(set) var rescuePhase = "idle"
+    @Published private(set) var rescueSession = ""
     private var publishedAt = Date.distantPast
 
     override init() {
@@ -128,6 +130,13 @@ final class SleeveLink: NSObject, ObservableObject, WCSessionDelegate {
         publishAlert()
     }
 
+    func syncRescue(_ phase: String, session: String) {
+        guard phase != rescuePhase || session != rescueSession else { return }
+        rescuePhase = phase
+        rescueSession = session
+        publishAlert()
+    }
+
     func syncEnvironment(_ values: [String]) {
         guard values != environment || Date().timeIntervalSince(publishedAt) >= 1.5 else { return }
         environment = values
@@ -138,6 +147,7 @@ final class SleeveLink: NSObject, ObservableObject, WCSessionDelegate {
         guard WCSession.default.activationState == .activated else { return }
         do {
             try WCSession.default.updateApplicationContext([
+                "rescuePhase": rescuePhase, "rescueSession": rescueSession,
                 "alertID": alertID ?? "", "scanPhase": scanPhase, "environment": environment,
                 "resultSummary": resultSummary, "saveEventID": saveEventID, "saveMessage": saveMessage,
                 "missionName": missionName, "discoveryCount": discoveryCount, "saveOccurredAt": saveOccurredAt,
@@ -226,6 +236,8 @@ final class SleeveLink: NSObject, ObservableObject, WCSessionDelegate {
         let phase = context["scanPhase"] as? String
         let readings = context["environment"] as? [String]
         DispatchQueue.main.async {
+            self.rescueSession = context["rescueSession"] as? String ?? ""
+            self.rescuePhase = context["rescuePhase"] as? String ?? "idle"
             self.alertID = id.isEmpty ? nil : id
             if let phase { self.scanPhase = phase }
             if let readings { self.environment = readings }

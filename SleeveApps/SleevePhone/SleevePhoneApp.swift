@@ -253,8 +253,55 @@ struct SensorSnapshot: Decodable {
     let temperature, humidity, lux: Double?
 }
 
+struct RescueStatus: Decodable {
+    let session: String
+    let phase: String
+    let message: String
+}
+
 @MainActor
 final class ExpeditionStore: ObservableObject {
+    @Published var rescue: RescueStatus?
+    @Published var rescueBusy = false
+    @Published var rescueError: String?
+    private var rescueRevision = 0
+
+    func monitorRescue(host: String, link: SleeveLink) async {
+        while !Task.isCancelled {
+            let revision = rescueRevision
+            if self.host == host && !rescueBusy {
+                do {
+                    let value = try JSONDecoder().decode(RescueStatus.self, from: await request("/rescue"))
+                    if !Task.isCancelled && revision == rescueRevision {
+                        rescue = value
+                        link.syncRescue(value.phase, session: value.session)
+                    }
+                } catch {
+                    if !Task.isCancelled && revision == rescueRevision {
+                        rescue = nil
+                        link.syncRescue("offline", session: "")
+                    }
+                }
+            }
+            try? await Task.sleep(for: .seconds(1))
+        }
+    }
+
+    func changeRescue(_ body: [String: String]) async {
+        guard !rescueBusy else { return }
+        rescueBusy = true
+        rescueRevision += 1
+        rescueError = nil
+        defer { rescueBusy = false }
+        do {
+            let value = try JSONDecoder().decode(RescueStatus.self, from: await request("/rescue", body: body))
+            rescue = value
+            link?.syncRescue(value.phase, session: value.session)
+        } catch {
+            rescueError = "Command unconfirmed. Check the board connection and beacon status."
+        }
+    }
+
     @Published var scan: ScanResult?
     @Published var mission: Mission?
     @Published var discoveries: [Discovery] = []
@@ -502,6 +549,9 @@ struct SleevePhoneApp: App {
     @AppStorage("sleeve.hudAmber") private var amberHUD = false
     @AppStorage("sleeve.showMotion") private var showMotion = true
     @State private var mode = ProcessInfo.processInfo.arguments.contains("--sleeve-lab") ? ExpeditionMode.lab : ProcessInfo.processInfo.arguments.contains("--sleeve-scan") ? .explore : ProcessInfo.processInfo.arguments.contains("--sleeve-logbook") ? .logbook : .explore
+    @State private var showRescue = false
+    @State private var distressMessage = "One survivor. Requesting pickup at the wreck."
+    @State private var rescueSound = false
     @State private var showSettings = false
     @State private var draftMission = ""
     @State private var settingsError: String?
@@ -571,7 +621,41 @@ struct SleevePhoneApp: App {
                 UIApplication.shared.isIdleTimerDisabled = phase == .active
             }
             .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+            .task(id: host) { await expedition.monitorRescue(host: host, link: link) }
+            .sheet(isPresented: $showRescue) { rescuePanel }
             .sheet(isPresented: $showSettings) { settings }
+        }
+    }
+
+    private var rescuePanel: some View {
+        NavigationStack {
+            Form {
+                if let state = expedition.rescue {
+                    if state.phase == "idle" {
+                        TextField("Distress message", text: $distressMessage)
+                        Toggle("Sound locator buzzer", isOn: $rescueSound)
+                        Button("Start broadcasting SOS") {
+                            Task { await expedition.changeRescue(["action": "start", "message": distressMessage,
+                                                                  "sound": rescueSound ? "on" : "off"]) }
+                        }.disabled(distressMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || distressMessage.utf8.count > 120)
+                    } else {
+                        Label(state.phase == "received" ? "Picked up by rescue receiver" :
+                                state.phase == "starting" ? "Starting Bluetooth beacon…" : "Broadcasting SOS",
+                              systemImage: state.phase == "received" ? "checkmark.circle" : "antenna.radiowaves.left.and.right")
+                        Text(state.message)
+                        Button("Stop rescue beacon", role: .destructive) {
+                            Task { await expedition.changeRescue(["action": "stop", "session": state.session]) }
+                        }
+                    }
+                } else {
+                    Text("Beacon status unavailable. Connect to the UNO Q local network and check its address in Settings.")
+                }
+                if let error = expedition.rescueError { Text(error) }
+            }
+            .disabled(expedition.rescueBusy)
+            .navigationTitle("Rescue Beacon")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Done") { showRescue = false } }
         }
     }
 
@@ -627,6 +711,8 @@ struct SleevePhoneApp: App {
                     .font(.system(size: 10, design: .monospaced)).lineLimit(1)
             }
             Spacer(minLength: 0)
+            Button("Rescue Beacon") { showRescue = true }
+                .buttonStyle(HUDAction(ink: SleeveTheme.amber, prominent: true))
             if mode != .logbook {
                 Button(live ? "CAMERA OFF" : "CAMERA ON") {
                     link.play(live ? .cameraOff : .cameraOn)
