@@ -35,10 +35,10 @@ Bundled MobileNet-SSD model provenance and MIT license are in `SleeveUNOQ/models
 
 No runtime databases, private photos, Wi-Fi passwords, signing certificates, provisioning profiles or local caches are included. Existing records remain on the board.
 
-## Return to base
+## Indoor return to base
 
-NAVIGATE uses the iPhone GPS and true-north compass while the app is open. Enable precise location, SET BASE with a fresh fix within 15 m reported accuracy, then RETURN TO BASE. Direction and distance appear on phone and Watch; the UNO Q matrix shows eight-way arrows over the existing Bluetooth link. Use TEST ↑ and ROTATE LED to align the vertical matrix mounting with screen-up. Near the base, a ring indicates GPS uncertainty rather than claiming an exact arrival. Stale location/heading or Bluetooth updates clear the arrow. Coordinates remain on the phone. This is a direct bearing, not obstacle routing or an indoor positioning system. See the backend README for protocol, thresholds and validation commands.
+NAVIGATE uses the iPhone's rear camera and motion tracking. START CAMERA, wait for stable tracking, SET BASE, then RETURN TO BASE. The phone, Watch and UNO Q matrix show the approximate distance/direction back to that session position. There is no outdoor GPS mode or location permission request.
 
-### Indoor demo
+Keep Sleeve open and the phone's rear camera uncovered, looking at a well-lit textured floor/desk. Leaving the app, resetting tracking, or stopping the camera invalidates the indoor base. The near-base symbol covers approximately 0.65 m. Use ALIGN LED ARROW → TEST ↑ / ROTATE LED to align the matrix. Stale data clears the arrow. The tracking is visual-inertial estimation, not a simulated route or stored map.
 
-Choose INDOOR · PHONE CAMERA in NAVIGATE, start camera tracking, mark the session base, then return to it using the estimated visual-inertial distance and direction. The ARKit camera session detects room-scale movement independently of GPS. Keep the rear camera uncovered, point at a lit textured floor/desk and keep Sleeve open. Lost/interrupted/reset tracking invalidates the session base. A near-base circle covers approximately 0.65 m. The same arrows drive the UNO Q matrix and the Watch labels this as camera tracking. This is real camera/motion estimation, not a fake GPS demo or a stored map.
+The phone camera must have a clear view when worn: offset its camera end beyond the arm or change the mounting. Otherwise demonstrate with the phone in hand while Sleeve stays on the bench within Bluetooth range.

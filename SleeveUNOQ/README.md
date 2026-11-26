@@ -124,32 +124,9 @@ LAB recordings finish automatically after sampling and a steady capture. CANCEL 
 
 LOGBOOK now has DISCOVERIES and FIELD RECORDINGS. Completed field jobs retain their own image and measured snapshot in chronological history, including older Site A/B recordings after the current comparison slots are replaced. Site recordings made with both slots available include the comparison and both measured snapshots. The list shows the latest 200 field entries; older entries remain in SQLite. GET /field/history returns this history. POST /field/action with action=cancel and the current job id requests cancellation.
 
-## Return-to-base navigation (build 6)
+## Indoor camera navigation (build 8)
 
-The iPhone's NAVIGATE tab uses Core Location while Sleeve is in the foreground. Tap ENABLE GPS and grant precise When In Use permission; SET BASE requires a fresh fix (at most 10 seconds old) with horizontal accuracy of 15 m or better. The saved coordinate, original accuracy and timestamp remain only in the phone's local preferences. Replacing a base requires confirmation. Navigation is stopped after an app relaunch; the saved base persists.
-
-RETURN TO BASE shows a great-circle bearing relative to the currently oriented phone display, distance and reported GPS accuracy. A directional arrow requires a current fix within 25 m accuracy, true-north heading no older than five seconds with accuracy within 25 degrees, and sufficient separation from the base relative to measurement uncertainty. Inside max(15 m, current accuracy + base accuracy + 5 m), it shows NEAR BASE AREA rather than claiming exact arrival. This is a direct bearing, not obstacle-aware routing. GPS is typically unsuitable for room-scale positioning. Magnetic mounts, electronics and metal can disturb a compass.
-
-BLE command `[7, state, sector, rotation]` sends only a coarse state/direction (never coordinates) through the existing Sleeve service. States: 0 stopped, 1 waiting/uncertain, 2 near base area, 3 directional. Sectors 0...7 run clockwise from screen-up. Rotation 0...3 adds quarter turns to align the actual matrix mounting. The default is 90 degrees for the pictured vertical mounting; TEST ↑ emits a clearly requested five-second calibration arrow. Use ROTATE LED until it physically points toward the top of the phone display. The exact mounting must be verified on the sleeve.
-
-The Python service keeps only the newest navigation packet, discards stale buffered headings, and relays to `sleeve_navigation`. Firmware clears directional guidance after 3.5 seconds without a fresh command, using an hourglass instead. A separate host heartbeat loss ultimately dims the display. Detection/save signals can briefly take priority; long scanning animations yield back to navigation. An uncertainty ring marks the base area. Stopping navigation restores ordinary effects. Watch receives the direction/distance/accuracy and suppresses stale arrows within four seconds. Keep Sleeve open on the iPhone; no background location capability was added.
-
-No route history, breadcrumb recording or map tiles are implemented in this version. The base is a local point with a direct return bearing.
-
-Validation commands (from repository root):
-
-```sh
-xcrun swiftc SleeveApps/SleevePhone/NavigationMath.swift SleeveApps/Tests/NavigationMathChecks.swift -o /tmp/sleeve-nav-math
-/tmp/sleeve-nav-math
-c++ -std=c++11 -Wall -Wextra -Werror SleeveUNOQ/tests/navigation_matrix_checks.cpp -o /tmp/sleeve-nav-matrix
-/tmp/sleeve-nav-matrix
-```
-
-Apple API references: [location authorization](https://developer.apple.com/documentation/corelocation/requesting-authorization-to-use-location-services), [heading and course](https://developer.apple.com/documentation/corelocation/getting-heading-and-course-information).
-
-## Indoor camera navigation (build 7)
-
-NAVIGATE now offers explicit **INDOOR · PHONE CAMERA** and **OUTDOOR · GPS** modes. Indoor is the default for the room demo. It uses an ARKit world-tracking session on the iPhone's own rear camera, with gravity alignment and visual-inertial pose tracking. It does not lower GPS accuracy thresholds or simulate movement. The USB camera remains independent.
+NAVIGATE uses phone-camera tracking only; the outdoor GPS option and location-permission request have been removed. It uses an ARKit world-tracking session on the iPhone's own rear camera, with gravity alignment and visual-inertial pose tracking. It does not lower GPS accuracy thresholds or simulate movement. The USB camera remains independent.
 
 Tap START CAMERA, grant camera access, and move slowly over a well-lit textured surface until tracking is ready. SET BASE records the current horizontal session position. RETURN TO BASE calculates distance and direction from that position; inside approximately 0.65 m it shows the near-base symbol. Beyond that, normal tracking with a fresh pose (under one second old) and a useful horizontal projection of screen-up produces a direction arrow. Hold the phone roughly flat with its rear camera uncovered. Measurements are approximate and can drift; no centimetre accuracy is asserted.
 
@@ -158,3 +135,7 @@ The frame pose is transformed using the actual screen orientation before project
 For the bench demo, Sleeve may remain powered by the Mac while the phone moves a few metres within Bluetooth range. The matrix receives the same phone-relative arrow as the phone screen; it does not independently measure the stationary board's position or orientation. For wearable use, mount phone and matrix together and align them.
 
 Implementation reference: [Apple: Managing Session Life Cycle and Tracking Quality](https://developer.apple.com/documentation/arkit/managing-session-life-cycle-and-tracking-quality).
+
+Use ALIGN LED ARROW → TEST ↑ and ROTATE LED to align the physical matrix with the top of the phone display. BLE command `[7, state, sector, rotation]` carries states 0 stopped, 1 waiting, 2 near base, 3 direction; sectors 0...7 clockwise from screen-up, and rotation 0...3 quarter turns. Firmware clears stale arrows after 3.5 seconds. Camera, pose and session-base data remain on the phone.
+
+Validation: compile and run `SleeveApps/Tests/NavigationMathChecks.swift` together with `SleeveApps/SleevePhone/NavigationMath.swift` using swiftc. Matrix checks are in `SleeveUNOQ/tests/navigation_matrix_checks.cpp`.
