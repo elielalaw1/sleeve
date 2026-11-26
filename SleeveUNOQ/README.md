@@ -1,3 +1,7 @@
+## Latest update: unified Explore and recognition robustness
+
+Explore now combines camera, measurements, scan controls and naming. RESULT/LIVE switches between the analyzed frame and live video without changing tabs. Reference matching groups duplicate names case-insensitively, so two saved Snus records do not compete as different identities. It first uses ORB geometry, then a conservative local colour/shape template check across scales for low-texture coloured subjects; this fallback requires matching saturation structure, local grayscale structure and hue. It rejects blank same-background and differently shaped same-colour controls in regression tests. One view still cannot establish every appearance of a category. New scans pick the sharpest of three steady camera frames to reduce autofocus blur.
+
 # Current interaction (26 November 2026)
 
 B scans the object in the centre of the camera image. The service first compares saved personal references using ORB and geometric verification. If a personal appearance matches, its user-assigned name is displayed. Otherwise SCAN asks **What is this?**: enter a name and tap **LEARN & SAVE**. The exact analyzed frame is registered, and a named discovery is saved automatically. Generic MobileNet detections are suggestions and never override a learned personal name. Existing records are retained.

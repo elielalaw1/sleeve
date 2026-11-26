@@ -169,6 +169,58 @@ def geometry(reference, current, minimum=12):
     return dict(matrix=matrix, inliers=inliers, agreement=agreement)
 
 
+
+def appearance(reference, current):
+    """Conservative colour/shape fallback for low-texture coloured objects.
+
+    Isolate an internal saturated component so a shared desk/background cannot
+    alone count as an object match. Compare its local shape at several scales.
+    """
+    import cv2
+    import numpy as np
+    rh, rw = reference.shape[:2]
+    small = cv2.resize(reference, (max(1,int(rw*min(1,240/rw))), max(1,int(rh*min(1,240/rw)))))
+    hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV)
+    mask = ((hsv[:,:,1] > 75) & (hsv[:,:,2] > 65)).astype(np.uint8)*255
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3,3),np.uint8))
+    n, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
+    sh, sw = mask.shape
+    components = [tuple(v) for v in stats[1:] if v[4] >= max(40,sw*sh*.004) and v[0]>2 and v[1]>2 and v[0]+v[2]<sw-2 and v[1]+v[3]<sh-2]
+    if not components:
+        return None
+    # Central components are more likely to belong to the centred subject.
+    x,y,w,h,area = max(components, key=lambda v: v[4]/(1+3*((v[0]+v[2]/2-sw/2)**2+(v[1]+v[3]/2-sh/2)**2)/(sw*sh)))
+    x1,y1=max(0,x-int(w*.4)),max(0,y-int(h*.25))
+    x2,y2=min(sw,x+w+int(w*.4)),min(sh,y+h+int(h*1.5))
+    template=small[y1:y2,x1:x2]
+    thsv=cv2.cvtColor(template,cv2.COLOR_BGR2HSV)
+    if template.shape[0]<10 or template.shape[1]<10 or np.std(thsv[:,:,1])<18:
+        return None
+    factor=min(1,480/current.shape[1])
+    scene=cv2.resize(current,None,fx=factor,fy=factor)
+    chsv=cv2.cvtColor(scene,cv2.COLOR_BGR2HSV)
+    best=None
+    for scale in np.geomspace(.55,3.0,27):
+        t=cv2.resize(template,None,fx=float(scale),fy=float(scale))
+        hh,ww=t.shape[:2]
+        if hh<16 or ww<12 or hh>scene.shape[0] or ww>scene.shape[1]:continue
+        hsvp=cv2.cvtColor(t,cv2.COLOR_BGR2HSV)
+        scoremap=cv2.matchTemplate(chsv[:,:,1],hsvp[:,:,1],cv2.TM_CCOEFF_NORMED)
+        _,sat,_,loc=cv2.minMaxLoc(scoremap)
+        if sat<.88:continue
+        xx,yy=loc;patch=scene[yy:yy+hh,xx:xx+ww]
+        gray=float(cv2.matchTemplate(cv2.cvtColor(patch,cv2.COLOR_BGR2GRAY),cv2.cvtColor(t,cv2.COLOR_BGR2GRAY),cv2.TM_CCOEFF_NORMED)[0,0])
+        salient=(hsvp[:,:,1]>75)&(hsvp[:,:,2]>65)
+        phsv=chsv[yy:yy+hh,xx:xx+ww]
+        delta=np.abs(phsv[:,:,0].astype(float)-hsvp[:,:,0].astype(float));delta=np.minimum(delta,180-delta)
+        colour=float(np.mean((delta[salient]<14)&(phsv[:,:,1][salient]>60)))
+        if gray<.68 or colour<.85:continue
+        score=(float(sat)+gray)/2
+        if best is None or score>best['score']:
+            best=dict(score=score,inliers=0,method='appearance',box=dict(x=xx/scene.shape[1],y=yy/scene.shape[0],width=ww/scene.shape[1],height=hh/scene.shape[0]))
+    return best
+
+
 def find_changes(reference, current):
     import cv2
     import numpy as np
@@ -270,21 +322,27 @@ class FieldResearch:
             views = db.execute('SELECT s.id,s.name,v.jpeg FROM specimens s JOIN specimen_views v ON v.specimen_id=s.id').fetchall()
         candidates = {}
         for sid, name, data in views:
-            evidence = geometry(decode(data), current)
-            if evidence and (sid not in candidates or evidence['inliers'] > candidates[sid][1]):
-                candidates[sid] = (name, evidence['inliers'])
-        ranked = sorted(candidates.items(), key=lambda item: item[1][1], reverse=True)
-        if not ranked or (len(ranked) > 1 and ranked[0][1][1] < ranked[1][1][1]*1.3):
+            reference = decode(data)
+            evidence = geometry(reference, current)
+            if evidence:
+                evidence = dict(evidence, score=.88+min(evidence['inliers'],60)/600, method='features')
+            else:
+                evidence = appearance(reference, frame)
+            key = name.casefold().strip()
+            if evidence and (key not in candidates or evidence['score'] > candidates[key][2]['score']):
+                candidates[key] = (sid, name, evidence)
+        ranked = sorted(candidates.values(), key=lambda item: item[2]['score'], reverse=True)
+        if not ranked or (len(ranked) > 1 and ranked[0][2]['score'] < ranked[1][2]['score']+.05):
             return None
-        sid, (name, inliers) = ranked[0]
-        return dict(id=sid, name=name, inliers=inliers)
+        sid, name, evidence = ranked[0]
+        return dict(id=sid, name=name, inliers=evidence['inliers'], method=evidence['method'], box=evidence.get('box'))
 
     def learn_frame(self, frame, name):
         name = text(name)
         import cv2
         cropped = centre(frame)
         points, descriptors = cv2.ORB_create(nfeatures=1800, fastThreshold=12).detectAndCompute(cv2.cvtColor(cropped, cv2.COLOR_BGR2GRAY), None)
-        if descriptors is None or len(points) < 20:
+        if (descriptors is None or len(points) < 20) and appearance(cropped, frame) is None:
             raise ValueError('Not enough image detail. Fill the centre with the label, add light and scan again.')
         jpeg = encode(cropped)
         identifier = uuid4().hex

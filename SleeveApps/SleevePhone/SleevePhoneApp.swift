@@ -495,13 +495,14 @@ struct SleevePhoneApp: App {
     @AppStorage("sleeve.hudScale") private var hudScale = 1.0
     @AppStorage("sleeve.hudAmber") private var amberHUD = false
     @AppStorage("sleeve.showMotion") private var showMotion = true
-    @State private var mode = ProcessInfo.processInfo.arguments.contains("--sleeve-lab") ? ExpeditionMode.lab : ProcessInfo.processInfo.arguments.contains("--sleeve-scan") ? .scan : ProcessInfo.processInfo.arguments.contains("--sleeve-logbook") ? .logbook : .explore
+    @State private var mode = ProcessInfo.processInfo.arguments.contains("--sleeve-lab") ? ExpeditionMode.lab : ProcessInfo.processInfo.arguments.contains("--sleeve-scan") ? .explore : ProcessInfo.processInfo.arguments.contains("--sleeve-logbook") ? .logbook : .explore
     @State private var showSettings = false
     @State private var draftMission = ""
     @State private var settingsError: String?
     @State private var objectName = ""
     @State private var learning = false
     @State private var correctingName = false
+    @State private var showAnalyzedFrame = true
     @State private var objectPage = 0
     @State private var settingsPage = 0
     @Environment(\.scenePhase) private var scenePhase
@@ -531,16 +532,14 @@ struct SleevePhoneApp: App {
                               }
                             }
                             .frame(width: max(116, min(160, geometry.size.width * 0.19)))
-                            CameraViewport(store: expedition, live: live, showResult: mode == .scan, ink: ink)
+                            CameraViewport(store: expedition, live: live, showResult: showAnalyzedFrame, ink: ink)
                                 .overlay(alignment: .bottom) {
                                     if mode == .explore, let guidance = expedition.field?.adaptive {
                                         GuidanceBanner(guidance: guidance, ink: ink)
                                     }
                                 }
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            if mode == .scan {
-                                scanInstructions.frame(width: max(172, min(220, geometry.size.width * 0.25)))
-                            }
+                            scanInstructions.frame(width: max(200, min(240, geometry.size.width * 0.29)))
                         }
                         .frame(maxHeight: .infinity)
                     }
@@ -556,7 +555,7 @@ struct SleevePhoneApp: App {
             .task { await board.monitor(link: link) }
             .task(id: host) { await expedition.monitor(host: host, link: link, board: board) }
             .onChange(of: expedition.scan?.id) { _, id in
-                if id != nil, live { mode = .scan; correctingName = false; objectName = ""; objectPage = 0 }
+                if id != nil, live { mode = .explore; showAnalyzedFrame = true; correctingName = false; objectName = ""; objectPage = 0 }
             }
             .onChange(of: scenePhase) { _, phase in
                 UIApplication.shared.isIdleTimerDisabled = phase == .active
@@ -573,7 +572,7 @@ struct SleevePhoneApp: App {
                 Text(expedition.mission?.name ?? "Expedition 01").font(.system(size: 10, design: .monospaced))
                     .lineLimit(1).frame(maxWidth: 160, alignment: .leading)
             }
-            ForEach([ExpeditionMode.explore, .scan, .logbook], id: \.self) { item in
+            ForEach([ExpeditionMode.explore, .logbook], id: \.self) { item in
                 Button {
                     link.play(item == .explore ? .explore : item == .scan ? .scanTab : item == .lab ? .researchTab : .logbook)
                     mode = item
@@ -655,8 +654,13 @@ struct SleevePhoneApp: App {
                     }.buttonStyle(HUDAction(ink: ink, prominent: false))
                 }
             }
-            Button("SCAN · B") { link.play(.scanStart); if !board.scanObject() { expedition.actionMessage = "Connect to UNO Q first." } }
-                .buttonStyle(HUDAction(ink: ink, prominent: false)).disabled(!live || scanBusy || learning)
+            HStack {
+                Button("SCAN · B") { showAnalyzedFrame = true; link.play(.scanStart); if !board.scanObject() { expedition.actionMessage = "Connect to UNO Q first." } }
+                    .disabled(!live || scanBusy || learning)
+                if expedition.scan?.finished == true {
+                    Button(showAnalyzedFrame ? "LIVE" : "RESULT") { showAnalyzedFrame.toggle() }
+                }
+            }.buttonStyle(HUDAction(ink: ink, prominent: false))
             Spacer(minLength: 0)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }

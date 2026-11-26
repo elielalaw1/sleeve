@@ -296,7 +296,7 @@ def detect(frame):
 def classify_scan(frame):
     personal = get_field().match_personal(frame)
     suggestions, jpeg = detect(frame)
-    objects = [dict(label=personal['name'], source='personal', score=0, x=.15, y=.15, width=.7, height=.7)] if personal else []
+    objects = [dict(label=personal['name'], source='personal', score=0, **(personal.get('box') or dict(x=.15, y=.15, width=.7, height=.7)))] if personal else []
     return objects, jpeg, suggestions, personal is not None
 
 
@@ -337,6 +337,15 @@ async def scan_object(current_status):
                 steady_since = loop.time()
             elif loop.time() - steady_since >= 0.6:
                 scan_state = ({"id": scan_id, "phase": "SCANNING", "objects": []}, None)
+                # Let autofocus settle and keep the sharpest of three steady frames.
+                frames = [frame]
+                for _ in range(2):
+                    await asyncio.sleep(.12)
+                    fresh = current_status()
+                    if not camera_enabled.is_set() or fresh.get('rotation') is None or max(abs(v) for v in fresh['rotation']) > 12:
+                        break
+                    frames.append(await asyncio.to_thread(video.frame))
+                frame = max(frames, key=lambda image: cv2.Laplacian(cv2.cvtColor(image, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var())
                 objects, jpeg, suggestions, personal = await asyncio.to_thread(classify_scan, frame)
                 if not camera_enabled.is_set():
                     return

@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parents[1] / 'python'))
-from research import AdaptiveGuidance, average_samples, compare_sites, geometry, find_changes, FieldResearch, encode
+from research import AdaptiveGuidance, average_samples, compare_sites, geometry, find_changes, FieldResearch, encode, appearance, centre
 cv2.setNumThreads(1)
 
 
@@ -112,6 +112,31 @@ class ResearchTests(unittest.TestCase):
             self.assertEqual(again.job['phase'],'DONE',again.job)
             self.assertIn('Visual candidate',again.job['title'])
             again.worker.shutdown()
+
+    def test_low_texture_colour_shape_match_handles_blur_scale_and_rejects_background(self):
+        reference = np.full((480,640,3), 175, np.uint8)
+        cv2.rectangle(reference, (295,150), (325,325), (120,220,220), -1)
+        cv2.rectangle(reference, (290,130), (330,190), (35,20,220), -1)
+        blurred = centre(cv2.GaussianBlur(reference, (9,9), 2))
+        transform = cv2.getRotationMatrix2D((320,240), 0, 1.3)
+        transform[:,2] += [70,15]
+        current = cv2.warpAffine(reference, transform, (640,480), borderValue=(175,175,175))
+        self.assertIsNotNone(appearance(blurred, current))
+        self.assertIsNone(appearance(blurred, np.full_like(current,175)))
+        wrong = np.full_like(current,175)
+        cv2.circle(wrong, (340,240), 55, (35,20,220), -1)
+        self.assertIsNone(appearance(blurred, wrong))
+
+    def test_duplicate_names_do_not_compete_as_different_objects(self):
+        with tempfile.TemporaryDirectory() as folder:
+            engine = FieldResearch(folder, lambda: {}, textured, lambda: True)
+            engine.learn_frame(textured(), 'Snus')
+            with engine.db() as db:
+                db.execute("INSERT INTO specimens VALUES (?,?,?,?)", ('d'*32,'SNUS','','now'))
+                view = db.execute('SELECT jpeg FROM specimen_views LIMIT 1').fetchone()[0]
+                db.execute('INSERT INTO specimen_views VALUES (?,?,?)', ('e'*32,'d'*32,view))
+            self.assertEqual(engine.match_personal(textured())['name'].casefold(),'snus')
+            engine.worker.shutdown()
 
     def test_named_object_learns_exact_frame_and_survives_restart(self):
         with tempfile.TemporaryDirectory() as folder:

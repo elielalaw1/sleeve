@@ -12,6 +12,8 @@ Wearable Arduino UNO Q prototype for exploring an unknown planet. A landscape iP
 
 Personal recognition uses ORB features and geometric verification, not retraining a universal object classifier. Different appearances can require extra views. Sensor values describe measurements; they do not establish environmental safety.
 
+Explore combines camera, measurements, scanning and naming in one screen. RESULT/LIVE changes the image within that screen. Reference matching handles feature geometry and a guarded local colour/shape fallback for low-texture coloured objects; duplicate names do not compete as different identities.
+
 Phone/Watch screens use fixed pages and explicit page controls. From Logbook, **FIELD TOOLS** opens Site A/B measurement comparison, scene change detection and reference management. Recordings stop automatically and can be cancelled before saving. Confirmation, errors and cancellation have visible status and hardware/haptic feedback.
 
 ## Repository
