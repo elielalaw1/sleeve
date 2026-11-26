@@ -111,6 +111,26 @@ class ExpeditionTests(unittest.TestCase):
             with patch.object(service.time, 'time', return_value=104):self.assertEqual(service.navigation_health()['state'],1)
         finally:service.navigation_status.update(before)
 
+    def test_usb_navigation_http_controls_and_scale_validation(self):
+        from unittest.mock import patch
+        from usb_navigation import USBNavigation
+        nav=USBNavigation(self.temp.name,lambda:None,lambda:False,lambda value:None)
+        try:
+            with patch.object(service,'get_usb_navigation',return_value=nav), patch.object(service,'sensor_online',return_value=True), patch.object(service,'board_call',return_value=True):
+                summary=self.request('/navigation')[1]
+                self.assertEqual(summary['source'],'usb')
+                self.assertEqual(summary['height'],1.5)
+                self.request('/navigation/action',dict(action='configure',rotation='2',mirror='false',height='0.5'))
+                self.assertEqual(self.request('/navigation')[1]['height'],.5)
+                started=self.request('/navigation/action',dict(action='base'))[1]
+                self.assertTrue(started['enabled'])
+                self.assertIsNone(started['distance'])
+                with self.assertRaises(urllib.error.HTTPError):
+                    self.request('/navigation/action',dict(action='configure',rotation='2',mirror='false',height='nan'))
+                stopped=self.request('/navigation/action',dict(action='stop'))[1]
+                self.assertFalse(stopped['enabled'])
+        finally:nav.close()
+
     def test_complete_discovery_loop_and_idempotence(self):
         self.assertEqual(self.request('/scan/save/' + self.id, {})[0], 204)
         self.assertEqual(self.request('/scan/save/' + self.id, {})[0], 204)

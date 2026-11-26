@@ -10,6 +10,9 @@ std::atomic<int> pendingCommand{0};
 std::atomic<int> pendingUICue{-1};
 std::atomic<int> pendingVisual{-1};
 std::atomic<unsigned long> hostSeenAt{0};
+std::atomic<bool> phoneConnected{false};
+std::atomic<unsigned long> connectionStartedAt{0};
+std::atomic<int> matrixLitPixels{0};
 std::atomic<unsigned long> matrixReport{0};
 unsigned long matrixFrames = 0;
 std::atomic<int> navigationCommand{0};
@@ -52,17 +55,21 @@ void drawFeedback(unsigned long now) {
     if (hostSeenAt.load() && now-hostSeenAt.load() > 8000) brightness = (x == 6 && y == 3) ? 1 : 0;
     matrixPixels[y*13+x] = brightness;
   }
+  if(visualMode==0 && phoneConnected.load()) drawConnectedIdle(matrixPixels);
   const int nav = navigationCommand.load();
   int navState = navigationState(nav, now, navigationSeenAt.load());
   // Short detection/save signals take priority, then arrows resume.
   if(navState && (visualMode==0 || (visualMode==1 && age>1800))) drawNavigation(matrixPixels,navState,nav%8,now);
+  if(phoneConnected.load() && now-connectionStartedAt.load()<1000) drawConnectedIdle(matrixPixels);
   if(hostSeenAt.load() && now-hostSeenAt.load()>8000) {
     memset(matrixPixels,0,sizeof(matrixPixels)); matrixPixels[3*13+6]=1;
     if(navState) navState=1;
   }
   navigationReport.store(navState*8+nav%8);
   uint8_t peak = 0;
-  for (uint8_t pixel : matrixPixels) if (pixel > peak) peak = pixel;
+  int lit=0;
+  for (uint8_t pixel : matrixPixels) { if(pixel>peak) peak=pixel; if(pixel) ++lit; }
+  matrixLitPixels.store(lit);
   matrix.draw(matrixPixels);
   ++matrixFrames;
   matrixReport.store(0x5A000000UL | ((matrixFrames & 0xffffUL) << 8) | ((visualMode & 15) << 4) | peak);
@@ -157,6 +164,14 @@ void setup() {
     hostSeenAt.store(millis());
     return matrixReport.load();
   });
+  Bridge.provide("sleeve_heartbeat_v2", [](bool connected) {
+    const unsigned long now=millis();
+    if(connected && !phoneConnected.load()) connectionStartedAt.store(now);
+    phoneConnected.store(connected);
+    hostSeenAt.store(now);
+    return matrixReport.load();
+  });
+  Bridge.provide("sleeve_matrix_lit", []() { return matrixLitPixels.load(); });
   Bridge.provide("sleeve_navigation", [](int command) {
     if(command<0 || command>31) return false;
     navigationSeenAt.store(millis());

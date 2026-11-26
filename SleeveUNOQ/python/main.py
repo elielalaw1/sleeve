@@ -18,6 +18,7 @@ from threading import Event, Lock, Thread, Timer
 
 from arduino.app_utils import Bridge
 from research import FieldResearch, decode
+from usb_navigation import USBNavigation
 from bless import BlessServer, GATTAttributePermissions, GATTCharacteristicProperties
 
 SERVICE = "e78cbc00-c911-4d6c-828d-b22aeec3e701"
@@ -29,7 +30,10 @@ field_lock = Lock()
 field = None
 pending_visual = (None, 0)
 navigation_status = {"state": 0, "direction": 0, "updatedAt": 0}
+last_ble_contact = 0
 pending_navigation = (0, None)
+usb_nav = None
+usb_nav_lock = Lock()
 
 
 def navigation_command(value):
@@ -45,6 +49,19 @@ def navigation_health():
     if result['state'] and (age is None or age > 3.5):
         result['state'] = 1
     return result
+
+
+def publish_usb_navigation(value):
+    global pending_navigation
+    pending_navigation = (time.monotonic(), value)
+
+
+def get_usb_navigation():
+    global usb_nav
+    with usb_nav_lock:
+        if usb_nav is None:
+            usb_nav = USBNavigation(APP_DIR, video.frame, lambda: camera_enabled.is_set() and sensor_online(), publish_usb_navigation)
+    return usb_nav
 
 
 def queue_visual(mode):
@@ -458,6 +475,24 @@ class PhotoHandler(BaseHTTPRequestHandler):
         global scan_state
         path = urlsplit(self.path).path
         try:
+            if path == "/navigation/action":
+                body = self.json_body()
+                try:
+                    if body.get('action') in ('start','base'):
+                        if not sensor_online():
+                            self.send_json({'error':'Connect Sleeve and wait for live sensor data.'},409)
+                            return
+                        if not camera_enabled.is_set() and not board_call('sleeve_action',4,timeout=2):
+                            self.send_json({'error':'Camera command busy. Try again.'},409)
+                            return
+                    if body.get('action') == 'configure':
+                        if body.get('mirror') not in ('true','false'):
+                            raise ValueError('Invalid mirror setting.')
+                        body = dict(action='configure', rotation=int(body.get('rotation','-1')), mirror=body['mirror']=='true',height=float(body.get('height','nan')))
+                    self.send_json(get_usb_navigation().action(body))
+                except (ValueError,TypeError) as error:
+                    self.send_json({'error':str(error)},400)
+                return
             if path == "/scan/learn":
                 body = self.json_body()
                 result, jpeg = scan_state
@@ -533,7 +568,10 @@ class PhotoHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         content_type = "image/jpeg"
-        if self.path == "/field":
+        if self.path == "/navigation":
+            self.send_json(get_usb_navigation().summary())
+            return
+        elif self.path == "/field":
             self.send_json(get_field().summary())
             return
         elif self.path == "/field/history":
@@ -566,7 +604,9 @@ class PhotoHandler(BaseHTTPRequestHandler):
             content_type = "application/json"
             image = json.dumps({"mcuAge": time.monotonic() - status_updated if status_updated else None,
                                 "bleReads": ble_reads, "bleWrites": ble_writes, "bleOnline": ble_online,
-                                "version": "navigation-v6", "matrix": matrix_info, "navigation": navigation_health()}).encode()
+                                "phoneRecent": time.monotonic()-last_ble_contact<5,
+                                "version": "usb-navigation-v10", "matrix": matrix_info, "navigation": navigation_health(),
+                                "usbNavigation": usb_nav.summary() if usb_nav is not None else None}).encode()
         elif self.path == "/status":
             content_type = "application/json"
             try:
@@ -666,6 +706,8 @@ async def run():
     def enqueue(value):
         global pending_navigation
         if len(value) == 4 and value[0] == 7:
+            if usb_nav is not None and usb_nav.owns_matrix:
+                return
             if navigation_command(value) is not None:
                 pending_navigation = (time.monotonic(), value)
             return
@@ -673,13 +715,15 @@ async def run():
             commands.put_nowait(value)
 
     def receive(_characteristic, value, **_kwargs):
-        global ble_writes
+        global ble_writes, last_ble_contact
         ble_writes += 1
+        last_ble_contact = time.monotonic()
         loop.call_soon_threadsafe(enqueue, bytes(value))
 
     def read_packet(_characteristic, **_kwargs):
-        global ble_reads
+        global ble_reads, last_ble_contact
         ble_reads += 1
+        last_ble_contact = time.monotonic()
         return bytearray(packet)
 
     server.read_request_func = read_packet
@@ -788,7 +832,7 @@ async def run():
                         if visual_mode in (0, 2, 3):
                             await asyncio.to_thread(board_call, "sleeve_scan_feedback", 1 if visual_mode == 0 else 2, timeout=2)
                 if sensor_online() and loop.time() - last_heartbeat >= 2:
-                    report = await asyncio.to_thread(board_call, "sleeve_heartbeat", timeout=2)
+                    report = await asyncio.to_thread(board_call, "sleeve_heartbeat_v2", time.monotonic()-last_ble_contact<5, timeout=2)
                     if isinstance(report, int) and report >> 24 == 0x5A:
                         matrix_info = {"frames": (report >> 8) & 0xffff, "mode": (report >> 4) & 15, "peak": report & 15}
                     last_heartbeat = loop.time()

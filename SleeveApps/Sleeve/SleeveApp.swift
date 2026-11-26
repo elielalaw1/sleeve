@@ -49,7 +49,7 @@ struct SleeveApp: App {
                         Text(navFresh && link.navigationDistance >= 0 ? String(format: "≈ %.1f m to base", link.navigationDistance) : "Open Sleeve on iPhone")
                             .font(.system(size: 12, design: .monospaced))
                         if navFresh {
-                            Text("Indoor · phone-relative").font(.caption2)
+                            Text("USB camera-relative").font(.caption2)
                         }
                     }.padding(4).tag(5)
                 }

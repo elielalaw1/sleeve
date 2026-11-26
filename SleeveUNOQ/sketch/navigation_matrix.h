@@ -2,6 +2,10 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+inline void drawConnectedIdle(uint8_t* pixels) {
+  for(int i=0;i<104;++i) pixels[i]=7;
+}
+
 inline int navigationState(int command, uint32_t now, uint32_t receivedAt) {
   const int state=command/8;
   return state && uint32_t(now-receivedAt)>3500U ? 1 : state;

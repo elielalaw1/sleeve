@@ -35,10 +35,12 @@ Bundled MobileNet-SSD model provenance and MIT license are in `SleeveUNOQ/models
 
 No runtime databases, private photos, Wi-Fi passwords, signing certificates, provisioning profiles or local caches are included. Existing records remain on the board.
 
-## Indoor return to base
+## USB camera return to base
 
-NAVIGATE uses the iPhone's rear camera and motion tracking. START CAMERA, wait for stable tracking, SET BASE, then RETURN TO BASE. The phone, Watch and UNO Q matrix show the approximate distance/direction back to that session position. There is no outdoor GPS mode or location permission request.
+Navigation runs on UNO Q using the USB camera, not the phone camera or GPS. SET BASE records a textured scene; translate Sleeve/camera slowly sideways 20–30 cm to initialize the map, then move through overlapping stationary scene details. The local landmark map can extend beyond the original view. Loss of visual tracking pauses the arrow. The phone and Watch display the board's results; mapping can continue without the phone app in front.
 
-Keep Sleeve open and the phone's rear camera uncovered, looking at a well-lit textured floor/desk. Leaving the app, resetting tracking, or stopping the camera invalidates the indoor base. The near-base symbol covers approximately 0.65 m. Use ALIGN LED ARROW → TEST ↑ / ROTATE LED to align the matrix. Stale data clears the arrow. The tracking is visual-inertial estimation, not a simulated route or stored map.
+Set the approximate camera-to-reference-scene distance under SCALE / ALIGN LED (default 150 cm). This provides approximate map scale, not calibrated ranging. Rotate/mirror the LED direction to match the physical mounting. The camera must move with Sleeve. Maps are transient and must be set again after restart. See the backend README for limitations, protocol and validation details. This prototype still needs a successful physical walk test in the intended room.
 
-The phone camera must have a clear view when worn: offset its camera end beyond the arm or change the mounting. Otherwise demonstrate with the phone in hand while Sleeve stays on the bench within Bluetooth range.
+## Powerbank operation
+
+The configured board starts Sleeve headlessly, reconnects to its saved Wi-Fi, and advertises Bluetooth. Keep hub/camera connected and replace the computer's power with suitable USB-C powerbank power. If using the hub's power input, use its PD port. Phone and board use the same saved local Wi-Fi for live video and results. The full matrix lights at maximum brightness in connected idle; navigation/effects take priority. Startup configuration has been checked; the actual powerbank cold-start test must be confirmed physically.

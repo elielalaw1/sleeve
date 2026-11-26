@@ -523,7 +523,7 @@ struct SleevePhoneApp: App {
                     if mode == .logbook {
                         LogbookView(store: expedition, ink: ink)
                     } else if mode == .navigation {
-                        BaseNavigationView(navigation: navigation, ink: ink)
+                        BaseNavigationView(navigation: navigation, store: expedition, live: live, ink: ink)
                     } else if mode == .lab {
                         FieldLabView(store: expedition, live: live, ink: ink)
                     } else {
@@ -561,7 +561,7 @@ struct SleevePhoneApp: App {
             .statusBarHidden()
             .preferredColorScheme(.dark)
             .task { await board.monitor(link: link) }
-            .task { await navigation.monitor(board: board, link: link) }
+            .task { await navigation.monitor(board: board, link: link, store: expedition) }
             .task(id: host) { await expedition.monitor(host: host, link: link, board: board) }
             .onChange(of: expedition.scan?.id) { _, id in
                 if id != nil, live { mode = .explore; showAnalyzedFrame = true; correctingName = false; objectName = ""; objectPage = 0 }

@@ -16,7 +16,5 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<key>NSCameraUsageDescription</key>
-	<string>Sleeve uses the phone camera and motion sensors to measure your movement indoors and guide you back to your session base. Indoor camera images are not saved or uploaded.</string>
 </dict>
 </plist>
